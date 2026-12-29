@@ -50,19 +50,28 @@ class LinkSHARK:
         except DoesNotExist:
             self._log.error('Project %s not found!' % cfg.project_name)
             sys.exit(1)
-        vcs_system = VCSSystem.objects(project_id=project_id).get()
+        try:
+            vcs_system = VCSSystem.objects(project_id=project_id).get()
+        except DoesNotExist:
+            self._log.error('Project %s has no VCS system! Please run vcsSHARK for this project before running linkSHARK.',
+                            cfg.project_name)
+            sys.exit(1)
         self._itss = []
         self._log.info('found the following issue tracking systems:')
         for its in IssueSystem.objects(project_id=project_id).order_by('url'):
             self._log.info(its.url)
             self._itss.append(its)
+        if len(self._itss) == 0:
+            self._log.error('Project %s has no issue tracking system! Please run issueSHARK for this project before running linkSHARK.',
+                            cfg.project_name)
+            sys.exit(1)
 
         # Initialize as a list populated with default project names for each tracking system
         correct_keys_per_its = [cfg.project_name] * len(self._itss)
         if len(cfg.correct_key)>0:
             correct_keys_per_its = cfg.correct_key.split(';')
             if len(correct_keys_per_its) != len(self._itss):
-                self._log_critical('--correct-key must correct keys for all issue tracking systems if specified')
+                self._log.critical('--correct-key must correct keys for all issue tracking systems if specified')
                 sys.exit(1)
             for i,correct_key in enumerate(correct_keys_per_its):
                 self._correct_key[self._itss[i].url] = correct_key
@@ -70,7 +79,7 @@ class LinkSHARK:
             broken_keys_per_its = cfg.broken_keys.split(';')
 
             if len(broken_keys_per_its) != len(self._itss):
-                self._log_critical('--broken-keys must correct keys for all issue tracking systems if specified. If there are no keys to correct for one of the ITS just use the name of the correct key twice itself')
+                self._log.critical('--broken-keys must correct keys for all issue tracking systems if specified. If there are no keys to correct for one of the ITS just use the name of the correct key twice itself')
                 sys.exit(1)
             for i,broken_keys in enumerate(broken_keys_per_its):
                 self._broken_keys[self._itss[i].url] = broken_keys.split(',')
